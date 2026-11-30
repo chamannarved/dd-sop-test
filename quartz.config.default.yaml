@@ -8,7 +8,7 @@ configuration:
   analytics:
     provider: plausible
   locale: en-US
-  baseUrl: chamannarved.github.io/dd-sop-test
+  baseUrl: "chamannarved.github.io/dd-sop-test"
   ignorePatterns:
     - private
     - templates
