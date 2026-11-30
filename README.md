@@ -1,30 +1,113 @@
-1. Architecture OverviewPlaintext[Obsidian Vault] ──(rsync script)──► [Quartz Repo: content/] ──(git push)──► [GitHub Repo]
-                                                                                   │
-       ┌───────────────────────────────────────────────────────────────────────────┘
-       ▼
+```markdown
+# Team SOP & Knowledge Base (Quartz + Obsidian)
+
+A static documentation and Standard Operating Procedure (SOP) site built with **Quartz**, synced from a local **Obsidian** vault, staged on **GitHub Pages**, and deployed in production behind **Cloudflare Access** on a custom subdomain.
+
+---
+
+## Architecture Overview
+
+```text
+[Obsidian Vault] ──(publish-sops.sh)──► [Quartz Repo: content/] ──(git push)──► [GitHub Repo]
+                                                                                     │
+         ┌───────────────────────────────────────────────────────────────────────────┘
+         ▼
 [CI/CD Build: npx quartz build] ──► [Static HTML/CSS/JS]
-                                           │
-               ┌───────────────────────────┴───────────────────────────┐
-               ▼                                                       ▼
-  [Staging: GitHub Pages]                                [Production: Subdomain]
-  (Public dummy data only)                               (Protected via Cloudflare Access)
-Vault Separation: Your Obsidian vault lives outside the Quartz repository so .obsidian/ settings, drafts, and personal notes stay isolated.Selective Mirroring: A portable shell script syncs only your designated SOP folder into quartz/content/ and pushes changes to GitHub.Automated Deployment: Pushing to main triggers an automated static site build (npx quartz build) for either GitHub Pages (free staging) or Cloudflare Pages (production).Edge Authentication: In production, Cloudflare Access sits in front of your custom subdomain (sop.yourdomain.com) so outsiders hit a login wall before reaching any HTML or assets.2. Repository & Folder LayoutPlaintextdd-sop-test/                        # Quartz repository root
+                                             │
+                 ┌───────────────────────────┴───────────────────────────┐
+                 ▼                                                       ▼
+    [Staging: GitHub Pages]                                [Production: Subdomain]
+    (Public dummy data only)                               (Protected via Cloudflare Access)
+
+```
+
+* **Vault Separation:** Your Obsidian vault lives outside this repository so `.obsidian/` settings, rough drafts, and personal notes remain isolated.
+* **Selective Mirroring:** `publish-sops.sh` mirrors your designated SOP folder into `content/` using `rsync --delete` and pushes changes to GitHub.
+* **Automated CI/CD:** Pushing to `main` automatically builds and deploys the static site.
+* **Access Protection:** Production runs on a custom subdomain (e.g., `sop.yourdomain.com`) gated by **Cloudflare Access** so unauthorized visitors cannot view pages or assets.
+
+---
+
+## Repository Structure
+
+```text
+.
 ├── .github/
 │   └── workflows/
-│       └── deploy.yml              # GitHub Pages CI/CD build & deploy
-├── content/                        # Synced Markdown SOPs (populated by script)
+│       └── deploy.yml          # GitHub Pages build & deployment workflow
+├── content/                    # Synced Markdown SOPs (populated by publish-sops.sh)
 │   ├── index.md
 │   ├── sops/
 │   └── knowledge-base/
-├── quartz/                         # Quartz core engine & theme files
-├── quartz.config.ts                # Site title, theme, and baseUrl configuration
-├── publish-sops.sh                 # Sync + commit + push automation script
-└── package.json
-3. Initial Quartz Setup3.1 Clone & InstallBashgit clone https://github.com/jackyzha0/quartz.git dd-sop-test
-cd dd-sop-test
+├── quartz/                     # Quartz core engine and layout components
+├── quartz.config.ts            # Site metadata, theme, and baseUrl configuration
+├── publish-sops.sh             # Vault-to-repo sync and Git push script
+├── package.json
+└── README.md
+
+```
+
+---
+
+## Prerequisites
+
+* **Node.js** (v22+) and `npm`
+* **Git** configured with non-interactive authentication (SSH key or credential helper) for automated pushes
+* **rsync** (pre-installed on most Linux/macOS systems)
+* An **Obsidian** vault folder containing your Markdown notes
+
+---
+
+## Quick Start
+
+### 1. Install Dependencies
+
+```bash
 npm ci
-3.2 Configure baseUrl (quartz.config.ts)Set baseUrl without https:// or a trailing slash to match your deployment target:GitHub Pages (Project Repo): "<username>.github.io/<repo-name>"Production Subdomain: "sop.yourdomain.com"3.3 Local Preview VerificationBashnpx quartz build --serve
-Open http://localhost:8080 to verify [[wikilinks]], callouts, search, and folder navigation.4. Vault Sync & Git Automation (publish-sops.sh)Save this script in your Quartz repository root and make it executable (chmod +x publish-sops.sh):Bash#!/usr/bin/env bash
+
+```
+
+### 2. Configure `baseUrl`
+
+Edit `quartz.config.ts` and set `baseUrl` (without `https://` or a trailing slash) to match your target environment:
+
+* **GitHub Pages (Project Repo):** `<username>.github.io/<repo-name>`
+* **GitHub Pages (User/Org Repo):** `<username>.github.io`
+* **Production Subdomain:** `sop.yourdomain.com`
+
+### 3. Preview Locally
+
+```bash
+npx quartz build --serve
+
+```
+
+Open `http://localhost:8080` to verify `[[wikilinks]]`, callouts, search indexing, and folder navigation.
+
+---
+
+## Syncing from Obsidian (`publish-sops.sh`)
+
+Keep your Obsidian vault in its own directory (e.g., `$HOME/Documents/dummy-vault/` or `$HOME/Documents/Team-SOPs/`). Run `./publish-sops.sh` to mirror notes into `content/`, commit changes, and push to `main`.
+
+### Usage
+
+```bash
+# Make executable once
+chmod +x publish-sops.sh
+
+# Sync using default VAULT_SOURCE
+./publish-sops.sh
+
+# Or override the source vault path at runtime
+VAULT_SOURCE="$HOME/Documents/Team-SOPs/" ./publish-sops.sh
+
+```
+
+### Script Reference (`publish-sops.sh`)
+
+```bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 # Default vault source folder (override via VAULT_SOURCE=/path/to/vault ./publish-sops.sh)
@@ -52,13 +135,30 @@ fi
 
 git commit -m "Sync SOPs from Obsidian vault ($(date '+%Y-%m-%d %H:%M'))"
 git push origin main
-Optional: Scheduled Auto-Sync (systemd User Timer)~/.config/systemd/user/publish-sops.serviceIni, TOML[Unit]
+
+```
+
+---
+
+## Optional: Automated Scheduled Sync (`systemd`)
+
+To run `publish-sops.sh` automatically every 30 minutes on Linux (`systemd`):
+
+1. **Create `~/.config/systemd/user/publish-sops.service`:**
+```ini
+[Unit]
 Description=Sync Obsidian SOPs to Quartz and push to Git
 
 [Service]
 Type=oneshot
 ExecStart=%h/Documents/GitHub/dd-sop-test/publish-sops.sh
-~/.config/systemd/user/publish-sops.timerIni, TOML[Unit]
+
+```
+
+
+2. **Create `~/.config/systemd/user/publish-sops.timer`:**
+```ini
+[Unit]
 Description=Run publish-sops every 30 minutes
 
 [Timer]
@@ -68,62 +168,69 @@ Persistent=true
 
 [Install]
 WantedBy=timers.target
-Enable the timer:Bashsystemctl --user daemon-reload
+
+```
+
+
+3. **Enable and start the timer:**
+```bash
+systemctl --user daemon-reload
 systemctl --user enable --now publish-sops.timer
-5. Staging Deployment: GitHub PagesSecurity Rule: Public GitHub Pages sites have no login wall. Use only non-sensitive dummy notes during GitHub Pages testing.5.1 GitHub Actions Workflow (.github/workflows/deploy.yml)YAMLname: Deploy Quartz site to GitHub Pages
 
-on:
-  push:
-    branches:
-      - main
-  workflow_dispatch:
+```
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
 
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+---
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
+## Staging Deployment (GitHub Pages)
 
-      - name: Install dependencies
-        run: npm ci
+> **Security Notice:** Public GitHub Pages deployments are publicly accessible on the internet. Use only non-sensitive dummy notes when testing on GitHub Pages.
 
-      - name: Build Quartz site
-        run: npx quartz build
+1. Push your repository to GitHub on the `main` branch.
+2. In your GitHub repository, go to **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.
+3. The workflow in `.github/workflows/deploy.yml` runs `npx quartz build` and deploys `public/` automatically on every push to `main`.
 
-      - name: Setup GitHub Pages
-        uses: actions/configure-pages@v5
+---
 
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: "public"
+## Production Deployment (Subdomain + Cloudflare Access)
 
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
-5.2 Repository ConfigurationPush your local repository to GitHub on the main branch.Open Settings → Pages → Build and deployment → Source and select GitHub Actions.Verify green build and deploy steps under the Actions tab.6. Production Migration: Custom Subdomain + Cloudflare AccessWhen moving from dummy notes to real team SOPs:Switch Repository Visibility: Make your GitHub repository Private before syncing real company SOPs.Update baseUrl: Change baseUrl in quartz.config.ts to "sop.yourdomain.com" and push to main.Deploy via Cloudflare Pages:In Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git, select your private Quartz repository.Set Build command to npx quartz build and Build output directory to public.Under Custom domains, add sop.yourdomain.com (requires domain DNS hosted on Cloudflare).Enforce Login with Cloudflare Access:Open Cloudflare Zero Trust → Access → Applications → Add an application → Self-hosted.Set the application domain to sop.yourdomain.com.Create an Allow policy restricting access to approved team email addresses, your company email domain, or an SSO provider (such as Google Workspace or One-Time PIN email verification).Lock down or disable direct public access to the *.pages.dev preview URL in Cloudflare Zero Trust so visitors cannot bypass the custom domain policy.Update VAULT_SOURCE: Point VAULT_SOURCE in publish-sops.sh to your production team SOPs folder and run ./publish-sops.sh.7. Verification & Troubleshooting ReferenceSymptomCauseFixUnstyled page / 404 on CSS & linksbaseUrl in quartz.config.ts does not match deployment pathUpdate baseUrl (include /<repo-name> for project GitHub Pages; omit for subdomains), push, and hard-refresh (Ctrl+Shift+R)rsync: change_dir ... ~/... failed~ does not expand inside double quotes in BashUse $HOME/... instead of ~/... in publish-sops.shDeleted vault notes still appear onlinersync missing --delete flagKeep --delete in rsync so removed notes are pruned from content/Timer/cron push fails silentlyNon-interactive shell cannot prompt for Git passwordConfigure SSH key authentication (git@github.com:...) for the origin remote
+When transitioning from dummy notes to internal team SOPs:
+
+1. **Make the GitHub Repository Private:** Switch repository visibility to **Private** before syncing sensitive SOPs.
+2. **Update `baseUrl`:** Set `baseUrl: "sop.yourdomain.com"` in `quartz.config.ts` and push to `main`.
+3. **Connect to Cloudflare Pages:**
+* Open **Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git**.
+* Select your private repository, set **Build command** to `npx quartz build`, and **Build output directory** to `public`.
+* Under **Custom domains**, add `sop.yourdomain.com` (domain DNS must be managed by Cloudflare).
+
+
+4. **Enforce Login with Cloudflare Access:**
+* Go to **Cloudflare Zero Trust → Access → Applications → Add an application → Self-hosted**.
+* Configure the application for `sop.yourdomain.com`.
+* Add an **Allow** policy restricted to your team's email addresses, company domain, or identity provider (e.g., Google Workspace or One-Time PIN email login).
+* Restrict or disable public access to the default `*.pages.dev` preview URL in Cloudflare Zero Trust so all traffic goes through the protected subdomain.
+
+
+5. **Point `VAULT_SOURCE` to Production SOPs:** Update `VAULT_SOURCE` in `publish-sops.sh` to your live SOP folder and run `./publish-sops.sh`.
+
+---
+
+## Troubleshooting
+
+| Issue | Cause | Solution |
+| --- | --- | --- |
+| **Broken CSS / 404 on internal links** | `baseUrl` in `quartz.config.ts` does not match the live URL path | Include `/<repo-name>` for project GitHub Pages; use bare `sop.yourdomain.com` for subdomains, then hard-refresh (`Ctrl+Shift+R`) |
+| **`rsync: change_dir ... ~/... failed`** | `~` does not expand inside double quotes in Bash | Use `$HOME/...` instead of `~/...` in `publish-sops.sh` |
+| **Deleted notes remain on the site** | Missing `--delete` flag in `rsync` | Keep `--delete` enabled so deleted vault files are removed from `content/` |
+| **Scheduled timer push fails** | Non-interactive shell cannot prompt for HTTPS credentials | Configure SSH key authentication (`git@github.com:...`) for the `origin` remote |
+
+```
+
+<ElicitationsGroup message="What would you like to do next?">
+  <Elicitation label="Walk through Cloudflare Access setup" query="Walk through the exact Cloudflare Zero Trust Access application and policy steps to restrict a subdomain to team members."/>
+  <Elicitation label="Exclude draft notes with frontmatter" query="How do I configure Quartz so notes marked with draft: true in frontmatter are excluded from the build?"/>
+  <Elicitation label="Switch Git remote to SSH" query="How do I switch my local Git repository remote from HTTPS to SSH so automated pushes work without password prompts?"/>
+</ElicitationsGroup>
+
+```
