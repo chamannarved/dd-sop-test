@@ -224,13 +224,3 @@ When transitioning from dummy notes to internal team SOPs:
 | **`rsync: change_dir ... ~/... failed`** | `~` does not expand inside double quotes in Bash | Use `$HOME/...` instead of `~/...` in `publish-sops.sh` |
 | **Deleted notes remain on the site** | Missing `--delete` flag in `rsync` | Keep `--delete` enabled so deleted vault files are removed from `content/` |
 | **Scheduled timer push fails** | Non-interactive shell cannot prompt for HTTPS credentials | Configure SSH key authentication (`git@github.com:...`) for the `origin` remote |
-
-```
-
-<ElicitationsGroup message="What would you like to do next?">
-  <Elicitation label="Walk through Cloudflare Access setup" query="Walk through the exact Cloudflare Zero Trust Access application and policy steps to restrict a subdomain to team members."/>
-  <Elicitation label="Exclude draft notes with frontmatter" query="How do I configure Quartz so notes marked with draft: true in frontmatter are excluded from the build?"/>
-  <Elicitation label="Switch Git remote to SSH" query="How do I switch my local Git repository remote from HTTPS to SSH so automated pushes work without password prompts?"/>
-</ElicitationsGroup>
-
-```
